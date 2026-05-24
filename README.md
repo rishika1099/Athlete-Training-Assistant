@@ -1,4 +1,4 @@
-# Apollo LLM Coaching App
+# LLM Coaching App
 ## Time Log
 
 | Task | Time |
