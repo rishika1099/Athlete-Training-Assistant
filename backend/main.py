@@ -1,5 +1,5 @@
 """
-Apollo LLM Coaching App — Backend v2
+Prescribed Motion — Backend v2
 FastAPI application with PostgreSQL retrieval + LLM re-ranking.
 
 Improvements over v1:
@@ -37,7 +37,7 @@ logger = logging.getLogger(__name__)
 
 DB_URL = os.getenv(
     "DATABASE_URL",
-    "postgresql://rishika@localhost:5432/apollo"
+    "postgresql://postgres:postgres@localhost:5432/prescribed_motion"
 )
 
 ANTHROPIC_MODEL = os.getenv("ANTHROPIC_MODEL", "claude-opus-4-5")
@@ -471,16 +471,16 @@ def rerank_with_llm(
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    logger.info("Apollo backend starting up…")
+    logger.info("Prescribed Motion backend starting up…")
     get_pool()
     yield
     if pool:
         pool.close()
-    logger.info("Apollo backend shutting down.")
+    logger.info("Prescribed Motion backend shutting down.")
 
 
 app = FastAPI(
-    title="Apollo Coaching API",
+    title="Prescribed Motion API",
     description="LLM-powered exercise recommendation engine",
     version="2.0.0",
     lifespan=lifespan,

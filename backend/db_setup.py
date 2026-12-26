@@ -22,7 +22,7 @@ import psycopg
 
 DB_URL = os.getenv(
     "DATABASE_URL",
-    "postgresql://postgres:postgres@localhost:5432/apollo"
+    "postgresql://postgres:postgres@localhost:5432/prescribed_motion"
 )
 
 SCHEMA = """

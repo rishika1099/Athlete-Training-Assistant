@@ -1,19 +1,4 @@
 # LLM Coaching App
-## Time Log
-
-| Task | Time |
-|---|---|
-| Reading brief, understanding requirements, CSV analysis | 20 min |
-| Schema design + db_setup.py | 30 min |
-| Backend v1 (FastAPI, retrieval, LLM re-ranking) | 90 min |
-| Frontend (HTML/JS, pipeline diagram, profile panel) | 60 min |
-| Backend v2 (tool use, two-pass prompting, caching, eval framework) | 90 min |
-| Evaluation framework + domain metrics + iterative tuning | 60 min |
-| Deployment (Fly.io + Supabase + Netlify) | 45 min |
-| Write-up | 30 min |
-| **Total** | **~7 hrs** |
-
----
 
 ## Live Demo
 
@@ -25,7 +10,7 @@ Backend: https://backend-lingering-shape-7460.fly.dev
 ## Project Structure
 
 ```
-apollo-assessment/
+prescribed-motion/
 ├── exercises.csv
 ├── README.md
 ├── backend/
@@ -55,7 +40,7 @@ apollo-assessment/
 cd backend
 pip install -r requirements.txt
 
-export DATABASE_URL="postgresql://user:password@localhost:5432/apollo"
+export DATABASE_URL="postgresql://user:password@localhost:5432/prescribed_motion"
 export ANTHROPIC_API_KEY="sk-ant-..."
 
 python db_setup.py
@@ -152,7 +137,7 @@ curl -X POST http://localhost:8000/evaluate \
 
 ### Metrics
 
-The /evaluate endpoint computes 14 metrics across 4 categories. This directly addresses the assessment requirement to "build tooling to test different prompts and model configurations, and create evaluation datasets to benchmark retrieval performance."
+The /evaluate endpoint computes 14 metrics across 4 categories.
 
 **Retrieval**
 - precision_at_n: fraction of returned results in the expected set

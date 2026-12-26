@@ -1,11 +1,11 @@
 /**
- * Apollo Coaching App — React version
+ * Prescribed Motion — React version
  *
  * A self-contained single-file React app.
  * Uses the Anthropic API directly for LLM re-ranking.
  *
  * To run:
- *   npx create-react-app apollo-ui
+ *   npx create-react-app prescribed-motion-ui
  *   Replace src/App.jsx with this file
  *   npm start
  *
@@ -693,7 +693,7 @@ export default function App() {
       <div className="app">
         <header>
           <div>
-            <div className="logo">APOLLO</div>
+            <div className="logo">PRESCRIBED MOTION</div>
             <div className="tagline">AI-POWERED TRAINING INTELLIGENCE</div>
           </div>
           <div className="status"><div className="dot" />LLM ACTIVE</div>
