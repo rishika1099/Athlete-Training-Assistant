@@ -7,7 +7,7 @@ export default function DataTable({ columns, rows }) {
     const blob = new Blob([csv], { type: 'text/csv' })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
-    a.download = 'apollo_results.csv'
+    a.download = 'coach_results.csv'
     a.click()
   }
 

@@ -1,4 +1,6 @@
 import os
+from urllib.parse import quote
+
 import pandas as pd
 from sqlalchemy import create_engine, text
 from dotenv import load_dotenv
@@ -6,10 +8,16 @@ from dotenv import load_dotenv
 load_dotenv()
 
 CSV_DIR = os.getenv("CSV_DIR", "./data")
-DB_PATH = os.getenv("DB_PATH", "./apollo.db")
+DB_PATH = os.getenv("DB_PATH", "./coach.db")
 DATABASE_URL = f"sqlite:///{DB_PATH}"
 
+# Read-write: seeding and feedback only.
 engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
+
+# Read-only: everything the model writes runs here. SQLite itself refuses writes on this
+# connection, so a query that slips past the validator still can't change the data.
+READ_ONLY_URL = f"sqlite:///file:{quote(os.path.abspath(DB_PATH))}?mode=ro&uri=true"
+read_only_engine = create_engine(READ_ONLY_URL, connect_args={"check_same_thread": False})
 
 
 def seed_database():

@@ -1,6 +1,7 @@
 import os
 import asyncio
 from contextlib import asynccontextmanager
+from functools import partial
 from typing import Any, Optional
 from concurrent.futures import ThreadPoolExecutor
 
@@ -9,10 +10,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from sqlalchemy import text
 
-from db import seed_database, engine, create_feedback_table, log_feedback, get_schema_description
-from llm import classify_intent, generate_sql, suggest_chart, suggest_followups
+from db import seed_database, engine, read_only_engine, create_feedback_table, log_feedback, get_schema_description
+from llm import classify_intent, get_kpis, generate_sql, suggest_chart, suggest_followups
 from embeddings import warmup as warmup_embeddings
-from validator import validate_sql, ValidationError
+from sql_runner import run_with_retries
 from verifier import verify_result
 from dotenv import load_dotenv
 
@@ -33,7 +34,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="Apollo AI Coach", lifespan=lifespan)
+app = FastAPI(title="AI Coach", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -55,6 +56,7 @@ class QueryResponse(BaseModel):
     rows: list[list[Any]]
     row_count: int
     kpis_retrieved: list[dict] = []
+    attempts: list[dict] = []  # every SQL try, with the error if it failed
     chart: Optional[dict] = None
     verification: Optional[dict] = None
     followups: list[str] = []
@@ -105,34 +107,24 @@ async def query(req: QueryRequest):
     except Exception:
         pass  # If intent classification fails, proceed with query
 
-    # 2. Generate SQL with RAG (includes KPI retrieval)
+    # 2. Retrieve KPIs, then generate, validate and run the SQL. If a query fails, the
+    #    error goes back to the model, up to MAX_ATTEMPTS tries in total.
     try:
-        raw_sql, kpis = await run_in_thread(generate_sql, question)
+        kpis = await run_in_thread(get_kpis, question)
+        run = await run_in_thread(
+            run_with_retries, partial(generate_sql, question, kpis), read_only_engine
+        )
     except Exception as e:
         raise HTTPException(status_code=502, detail=f"LLM error: {e}")
 
-    # 3. Validate SQL
-    try:
-        safe_sql = validate_sql(raw_sql)
-    except ValidationError as e:
+    if run.error:
         return QueryResponse(
-            question=question, sql=raw_sql, columns=[], rows=[], row_count=0,
-            kpis_retrieved=kpis, error=f"SQL validation failed: {e}"
+            question=question, sql=run.sql, columns=[], rows=[], row_count=0,
+            kpis_retrieved=kpis, attempts=run.attempts, error=run.error,
         )
+    safe_sql, columns, rows = run.sql, run.columns, run.rows
 
-    # 4. Execute query
-    try:
-        with engine.connect() as conn:
-            result = conn.execute(text(safe_sql))
-            columns = list(result.keys())
-            rows = [list(row) for row in result.fetchall()]
-    except Exception as e:
-        return QueryResponse(
-            question=question, sql=safe_sql, columns=[], rows=[], row_count=0,
-            kpis_retrieved=kpis, error=f"Query error: {e}"
-        )
-
-    # 5. Run verify + chart + followups IN PARALLEL (big latency win)
+    # 3. Run verify + chart + followups IN PARALLEL (big latency win)
     async def _verify():
         try:
             return await run_in_thread(verify_result, question, safe_sql, columns, rows)
@@ -157,7 +149,7 @@ async def query(req: QueryRequest):
 
     return QueryResponse(
         question=question, sql=safe_sql, columns=columns, rows=rows,
-        row_count=len(rows), kpis_retrieved=kpis, chart=chart,
+        row_count=len(rows), kpis_retrieved=kpis, attempts=run.attempts, chart=chart,
         verification=verification, followups=followups,
     )
 

@@ -1,14 +1,10 @@
 # AI Coach
 
-A full-stack natural language to SQL to visualization pipeline for elite sports performance analytics. Built for the Apollo MIS RAG Internship assessment.
+A full-stack natural language to SQL to visualization pipeline for elite sports performance analytics.
 
 **Live Demo:** https://just-ask-coach.netlify.app
 
-**Backend API:** https://apollo-rag-query.fly.dev
-
-**GitHub:** https://github.com/rishika1099/SQL-RAG-Query-Engine
-
-**Time spent:** ~20 hours
+**GitHub:** https://github.com/rishika1099/Just-Ask-Coach-Query-SQL-Translation
 
 ---
 
@@ -36,7 +32,8 @@ SQL Generation (Claude Sonnet + schema + KPI context)
       |
 SQL Validator (AST safety checks)
       |
-SQLite Execution
+SQLite Execution (read-only connection)
+      |   on error: back to SQL generation, 3 tries in total
       |
 Parallel: Verify + Chart + Follow-ups (Claude Haiku)
       |
@@ -57,7 +54,7 @@ Using Haiku for everything except SQL generation cuts latency by about 40% with 
 
 ### Where RAG is used
 
-KPI definitions (10 metrics) are embedded using `all-MiniLM-L6-v2` and stored in ChromaDB. At query time, the user's question is embedded and the top-3 most semantically similar KPI definitions are retrieved and injected into the SQL generation prompt. This grounds the SQL in Apollo's actual metric definitions rather than letting the model guess what "workload" means.
+KPI definitions (10 metrics) are embedded using `all-MiniLM-L6-v2` and stored in ChromaDB. At query time, the user's question is embedded and the top-3 most semantically similar KPI definitions are retrieved and injected into the SQL generation prompt. This grounds the SQL in the platform's own metric definitions rather than letting the model guess what "workload" means.
 
 ---
 
@@ -89,7 +86,7 @@ The request lifecycle:
 
 3. **SQL validation** — the generated SQL passes through `validate_sql()` before touching the database. This is synchronous and deterministic.
 
-4. **Execution** — SQLAlchemy executes the validated query against SQLite.
+4. **Execution**: the validated query runs on a read-only SQLite connection. If validation or execution fails, the error goes back to the model for another try, up to 3 in total. Every try is returned in `attempts`.
 
 5. **Parallel post-processing** — this is the key latency optimization. After execution, three things happen at the same time using `asyncio.gather()`:
    - `verify_result()` checks if the result actually answers the question
@@ -169,6 +166,10 @@ The KPI store contains 10 metric definitions. Each KPI is stored as a single doc
 
 The model and collection are initialized lazily and cached in module-level globals (`_model`, `_collection`). This means the 80MB model loads once and stays in memory for the lifetime of the server process.
 
+### `backend/sql_runner.py`: retries
+
+`run_with_retries()` generates SQL, validates it and runs it. On an error, it shows the model its failed query and the exact message, then tries again, up to 3 times in total. Each retry goes through the same validator.
+
 ### `backend/validator.py` — SQL safety
 
 Runs every generated SQL statement through `sqlparse` before execution. Blocks:
@@ -178,19 +179,13 @@ Runs every generated SQL statement through `sqlparse` before execution. Blocks:
 - Queries without LIMIT (adds LIMIT 200 automatically)
 - Queries with LIMIT above 500 (caps it)
 
-This runs deterministically with no LLM involved. The prompt rules and this validator together create two independent safety layers — even if the LLM ignores the prompt rules, the validator catches it.
+This runs deterministically with no LLM involved. There are three layers: the prompt rules, this validator, and the read-only connection, which makes SQLite itself refuse writes even if the other two miss something.
 
-### `backend/eval.py` — Evaluation framework
+### `backend/eval.py`, `benchmark.py`, `scoring.py`: evaluation
 
-A 15-question benchmark suite that measures system performance automatically. Each test has:
-- A natural language question
-- Expected column hints (substring matching — "sleep" matches "avg_sleep_score")
-- Expected row count or minimum row count
-- The KPI that should appear in the top-3 retrieved results
+A 50-question benchmark. Each question has a reference SQL query, and an answer passes only if its rows match the reference rows. Column names, extra columns and normal rounding are ignored. Questions that also appear as worked examples in the prompt are reported separately, because passing those shows less.
 
-The eval script runs all 15 tests against the live API, tracks pass/fail per test and per tag category, and produces a JSON report and a markdown summary. Tags include: aggregation, filter, comparison, ranking, wellness, derived-metric, kpi-retrieval.
-
-The warmup step at the start sends 2 silent queries to ensure ChromaDB is fully loaded before benchmarking begins.
+`eval_repair.py` measures the retry loop on its own: it plants 10 queries that fail in different ways (wrong column, missing join, syntax error, a blocked write) and checks that the model recovers with the right answer.
 
 ### `frontend/src/App.jsx` — Main React component
 
@@ -222,25 +217,19 @@ Sortable table with CSV export. Column headers are clickable to sort ascending/d
 
 | Metric | Score |
 |--------|-------|
-| Pass rate | 12/15 (80%) |
-| Avg latency | 30s |
-| Max latency | 37s |
-| KPI retrieval P@3 | 75% |
-| Verification correct | 60% |
+| Correct answers | 41/50 (82%) |
+| Questions not in the prompt's examples | 31/37 (84%) |
+| Planted broken queries fixed by a retry | 10/10 |
+| Expected KPI in top 3 | 16/20 (80%) |
+| Median latency (4 questions at a time) | 5.4s |
 
-Results by category:
+An earlier run scored 39/50, so expect a few points of variation. No benchmark question needed a retry, which is why retries are measured separately with planted errors.
 
-| Category | Score |
-|----------|-------|
-| Filter queries | 3/3 (100%) |
-| Groupby queries | 2/2 (100%) |
-| Derived metrics | 2/2 (100%) |
-| Simple queries | 3/3 (100%) |
-| Aggregation | 4/5 (80%) |
-| Wellness | 2/3 (67%) |
-| Ranking | 0/2 (0%) |
+Known failures:
+- **Unneeded clarification (8 of 9 misses):** the intent classifier asks for clarification on clear questions such as "How many athletes are there?".
+- **Date ranges (1 of 9):** dates are stored as `M/D/YYYY` text, so "after January 2" can return no rows.
 
-The 3 failing tests (B02, B10, B12) all return empty KPI retrieval on the first run due to a ChromaDB cold-start race condition. Running eval a second time without restarting gives 14/15 because the embedding model is fully loaded by then. The SQL generation for these queries is correct — the hardcoded examples in the prompt produce valid queries even without KPI context.
+Full results: [eval_report.md](./eval_report.md).
 
 ---
 
@@ -278,9 +267,20 @@ Open http://localhost:5173
 
 ### Run eval
 
+With the backend running:
+
 ```bash
 cd backend
-python eval.py
+python eval.py          # 50 questions against the API
+python eval_repair.py   # can a retry fix a broken query?
+```
+
+### Run tests
+
+```bash
+cd backend
+pip install pytest httpx
+python -m pytest tests  # no API key needed
 ```
 
 ---
@@ -302,6 +302,7 @@ Response:
   "rows": [["James Smith", 1500]],
   "row_count": 6,
   "kpis_retrieved": [{"kpi_id": "avg_sprint_distance", "similarity": 0.91}],
+  "attempts": [{"sql": "SELECT ...", "error": null}],
   "chart": {"chart_type": "bar", "x_key": "name", "y_key": "total_sprint_distance"},
   "verification": {"verdict": "correct", "confidence": 0.95},
   "followups": ["Which position had the most sprint distance?"]
@@ -324,15 +325,6 @@ Returns `{"status": "ok", "db": "sqlite"}`.
 
 ---
 
-## Assessment Coverage
+## Design notes
 
-| Task | Implementation |
-|------|---------------|
-| Task 1: Voice pipeline | Intent classifier + RAG + SQL + verify + chart in main.py |
-| Task 2: SQL generation | SQL_SYSTEM prompt with 12 proven examples in llm.py |
-| Task 3: KPI retrieval | ChromaDB + cosine similarity in embeddings.py |
-| Task 4: Visualizations | Recharts bar/line/scatter in ChartView.jsx |
-| Task 5: Reliable NL querying | Schema abstraction + KPI store + 5 validation layers |
-| Task 6: Evaluation framework | 15-question benchmark suite in eval.py |
-
-See [ASSESSMENT.md](./ASSESSMENT.md) for detailed written answers to all 6 tasks.
+See [docs/DESIGN.md](./docs/DESIGN.md).

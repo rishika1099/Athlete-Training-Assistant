@@ -4,7 +4,7 @@ __pycache__/
 *.pyo
 .env
 chroma_store/
-apollo.db
+*.db
 eval_report.json
 eval_report.md
 .DS_Store

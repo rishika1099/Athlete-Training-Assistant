@@ -1,4 +1,4 @@
-import os, re, json
+import os, re, json, time
 import anthropic
 from dotenv import load_dotenv
 from db import get_schema_description
@@ -19,7 +19,7 @@ Respond ONLY with JSON:
 Set intent="clarify" ONLY when completely ambiguous (e.g. "show me performance" with zero specifics).
 Default to intent="query" for anything with a recognisable sports metric."""
 
-SQL_SYSTEM = """You are a read-only SQL assistant for Apollo, a sports performance analytics platform.
+SQL_SYSTEM = """You are a read-only SQL assistant for a sports performance analytics platform.
 Translate natural language into safe, correct SQLite queries.
 
 {schema}
@@ -226,30 +226,41 @@ def classify_intent(question: str) -> dict:
                 "clarifying_question": None, "clarifying_options": []}
 
 
-def generate_sql(question: str) -> tuple:
-    import time
-    # Retry KPI retrieval up to 3 times if empty
-    kpis = []
-    for attempt in range(3):
+def get_kpis(question: str) -> list:
+    """Retrieve the top KPI definitions, retrying while the vector store warms up."""
+    for _ in range(3):
         try:
             kpis = retrieve_kpis(question, top_k=3)
             if kpis:
-                break
-            time.sleep(1.5)
+                return kpis
         except Exception:
-            time.sleep(1.5)
+            pass
+        time.sleep(1.5)
+    return []
 
-    kpi_context = format_kpi_context(kpis)
-    schema = get_schema_description()
-    system = SQL_SYSTEM.format(schema=schema, kpi_context=kpi_context)
+
+def build_sql_messages(question: str, failed_attempts: list[dict]) -> list[dict]:
+    """The question, then each failed query with the error it caused."""
+    messages = [{"role": "user", "content": question}]
+    for attempt in failed_attempts:
+        messages.append({"role": "assistant", "content": attempt["sql"] or "(no SQL returned)"})
+        messages.append({"role": "user", "content": (
+            f"That query failed.\n{attempt['error']}\n\n"
+            "Fix it so it answers the original question. Follow the same rules and "
+            "output only the corrected SQL."
+        )})
+    return messages
+
+
+def generate_sql(question: str, kpis: list, failed_attempts: list[dict] = ()) -> str:
+    system = SQL_SYSTEM.format(schema=get_schema_description(), kpi_context=format_kpi_context(kpis))
     msg = client.messages.create(
         model="claude-sonnet-4-6", max_tokens=600,
         system=system,
-        messages=[{"role": "user", "content": question}]
+        messages=build_sql_messages(question, failed_attempts)
     )
     sql = re.sub(r"```sql|```", "", msg.content[0].text, flags=re.IGNORECASE).strip()
-    sql = sql.rstrip(";").strip()
-    return sql, kpis
+    return sql.rstrip(";").strip()
 
 
 def suggest_followups(question: str, columns: list, rows: list) -> list:

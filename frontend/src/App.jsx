@@ -91,7 +91,7 @@ export default function App() {
             animation: 'pulse 2s ease-in-out infinite',
           }} />
           <span style={{ fontFamily: 'Syne, sans-serif', fontSize: '17px', fontWeight: 700, color: '#fff', letterSpacing: '-0.01em' }}>
-            Apollo AI Coach
+            AI Coach
           </span>
         </div>
         <div style={{ fontFamily: 'IBM Plex Mono, monospace', fontSize: '11px', color: 'var(--dim)', display: 'flex', gap: '1.5rem' }}>
