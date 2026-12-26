@@ -1,4 +1,4 @@
-# AI Coach evaluation report
+# Athlete Training Assistant evaluation report
 
 **Run:** 2026-12-26 13:18, 50 questions, 4 at a time
 

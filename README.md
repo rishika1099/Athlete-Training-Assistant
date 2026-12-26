@@ -1,10 +1,10 @@
-# AI Coach
+# Athlete Training Assistant
 
-Ask questions about athletes in plain English, then get exercises that fit how each athlete is doing.
+Helps sports coaches ask questions about their athletes' training data and pick exercises that fit each athlete's fatigue, sleep and injuries.
 
-AI Coach combines two earlier projects: Just-Ask-Coach (questions to SQL to charts) and Prescribed Motion (exercise recommendations).
+Athlete Training Assistant combines two earlier projects: Just-Ask-Coach (questions to SQL to charts) and Prescribed Motion (exercise recommendations).
 
-**[See the demo: 27 screenshots](demo/README.md).** The app is not hosted at the moment, so use the screenshots or run it locally.
+**[See the demo: 29 screenshots](demo/README.md).** The app is not hosted at the moment, so use the screenshots or run it locally.
 
 ![Exercises for a tired athlete](demo/screenshots/17-tired-athlete.png)
 

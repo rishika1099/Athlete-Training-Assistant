@@ -1,12 +1,13 @@
 # Demo
 
-A walkthrough of AI Coach in 27 screenshots, for when the app is not online.
+A walkthrough of Athlete Training Assistant in 29 screenshots, for when the app is not online.
 
 Taken on 26 December 2026 from the app running locally, with real Claude responses and the sample data in `backend/data`. The three "unavailable" cases were created on purpose with an invalid API key or a blocked connection.
 
 - [Asking a question](#asking-a-question)
 - [Unusual questions](#unusual-questions)
 - [Exercise recommendations](#exercise-recommendations)
+- [On a phone](#on-a-phone)
 - [When something is unavailable](#when-something-is-unavailable)
 
 ## Asking a question
@@ -153,7 +154,21 @@ Only exercises that use a band, dumbbells or no equipment.
 
 ![Limited equipment](screenshots/23-limited-equipment.png)
 
-### Phone size
+## On a phone
+
+### Start screen on a phone
+
+The question box comes first.
+
+<img src="screenshots/28-phone-home.png" alt="Start screen on a phone" width="390">
+
+### Answer on a phone
+
+The page moves to the answer when a question is sent.
+
+<img src="screenshots/29-phone-answer.png" alt="Answer on a phone" width="390">
+
+### Exercises on a phone
 
 The exercise panel at 390 pixels wide.
 

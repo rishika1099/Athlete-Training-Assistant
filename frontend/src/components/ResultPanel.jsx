@@ -47,7 +47,7 @@ export default function ResultPanel({ result, loading, loadingStep, loadingSteps
         <div style={{ fontSize: '48px', opacity: 0.2 }}>📊</div>
         <h2 style={{ fontFamily: 'Syne, sans-serif', fontSize: '1.4rem', color: 'var(--muted)', fontWeight: 600 }}>Ask a question</h2>
         <p style={{ fontSize: '13px', maxWidth: '340px', color: 'var(--dim)' }}>
-          Type or speak a natural language question. AI Coach retrieves the relevant KPIs, generates SQL, and visualizes the results.
+          Type or speak a natural language question. Athlete Training Assistant retrieves the relevant KPIs, generates SQL, and visualizes the results.
         </p>
       </div>
     )

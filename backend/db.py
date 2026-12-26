@@ -8,7 +8,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 CSV_DIR = os.getenv("CSV_DIR", "./data")
-DB_PATH = os.getenv("DB_PATH", "./coach.db")
+DB_PATH = os.getenv("DB_PATH", "./athletes.db")
 DATABASE_URL = f"sqlite:///{DB_PATH}"
 
 # Read-write: seeding and feedback only.

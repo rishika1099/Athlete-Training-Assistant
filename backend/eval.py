@@ -68,7 +68,7 @@ def write_report(results: list[dict], workers: int) -> str:
     latencies = [r["latency_s"] for r in results]
     verdicts = Counter(r["verdict"] or "none" for r in results)
     lines = [
-        "# AI Coach evaluation report", "",
+        "# Athlete Training Assistant evaluation report", "",
         f"**Run:** {datetime.now():%Y-%m-%d %H:%M}, {len(results)} questions, {workers} at a time", "",
         "A question passes only if the returned rows match a hand-written reference query.", "",
         "| Metric | Value |", "|---|---|",

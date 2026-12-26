@@ -2,7 +2,7 @@ import os
 import sys
 import tempfile
 
-# Set before db.py is imported: tests use their own database file, never coach.db.
+# Set before db.py is imported: tests use their own database file, never athletes.db.
 BACKEND = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.environ["DB_PATH"] = os.path.join(tempfile.mkdtemp(), "test db.sqlite")
 os.environ["CSV_DIR"] = os.path.join(BACKEND, "data")

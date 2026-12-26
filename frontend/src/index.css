@@ -30,6 +30,19 @@ body {
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--surface); border-radius: 2px; }
 
+.app-name { font-size: 17px; line-height: 1.2; }
+.main-split { display: grid; grid-template-columns: 380px minmax(0, 1fr); flex: 1; min-height: 0; overflow: hidden; }
+
+@media (max-width: 760px) {
+  .topbar { padding: 0 1rem !important; gap: 12px; }
+  .topbar > div { flex-shrink: 0; }
+  .topbar > div:first-child { flex-shrink: 1; }
+  .app-name { font-size: 14px; }
+  .top-btn { white-space: nowrap; }
+  .status-label, .stack-label { display: none !important; }
+  .main-split { grid-template-columns: minmax(0, 1fr); grid-template-rows: max-content 100%; overflow-y: auto; }
+}
+
 .link-btn {
   background: none; border: 0; padding: 0; font: inherit; color: var(--accent);
   cursor: pointer; text-decoration: underline; text-underline-offset: 3px;

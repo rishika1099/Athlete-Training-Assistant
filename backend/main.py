@@ -36,7 +36,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="AI Coach", lifespan=lifespan)
+app = FastAPI(title="Athlete Training Assistant", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,

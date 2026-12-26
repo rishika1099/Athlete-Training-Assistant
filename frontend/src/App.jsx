@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react'
+import { useState, useCallback, useEffect, useRef } from 'react'
 import axios from 'axios'
 import QueryPanel from './components/QueryPanel'
 
@@ -40,6 +40,13 @@ export default function App() {
   const [question, setQuestion] = useState('')
   const [roster, setRoster] = useState({ athletes: [], equipment: [] })
   const [status, setStatus] = useState('connecting')
+  const splitRef = useRef(null)
+  // On phones the answer sits below the question, so bring it into view.
+  useEffect(() => {
+    const split = splitRef.current
+    if (loading && split) split.scrollTo({ top: split.scrollHeight })
+  }, [loading])
+
   // null: closed. { athlete: name or null }: open.
   const [exercises, setExercises] = useState(null)
   const closeExercises = useCallback(() => setExercises(null), [])
@@ -101,7 +108,7 @@ export default function App() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
       {/* Topbar */}
-      <header style={{
+      <header className="topbar" style={{
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
         padding: '0 1.5rem', height: '52px',
         borderBottom: '1px solid var(--border)', background: 'var(--bg2)',
@@ -113,22 +120,22 @@ export default function App() {
             background: 'var(--accent2)',
             animation: 'pulse 2s ease-in-out infinite',
           }} />
-          <span style={{ fontFamily: 'Syne, sans-serif', fontSize: '17px', fontWeight: 700, color: '#fff', letterSpacing: '-0.01em' }}>
-            AI Coach
+          <span className="app-name" style={{ fontFamily: 'Syne, sans-serif', fontWeight: 700, color: '#fff', letterSpacing: '-0.01em' }}>
+            Athlete Training Assistant
           </span>
         </div>
         <div style={{ fontFamily: 'IBM Plex Mono, monospace', fontSize: '11px', color: 'var(--dim)', display: 'flex', gap: '1.5rem', alignItems: 'center' }}>
           <button type="button" className="top-btn" onClick={() => setExercises({ athlete: null })}>Find exercises</button>
           <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
             <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: STATUS[status].color, display: 'inline-block' }} />
-            {STATUS[status].label}
+            <span className="status-label">{STATUS[status].label}</span>
           </span>
-          <span>SQLite · Claude Sonnet · RAG</span>
+          <span className="stack-label">SQLite · Claude Sonnet · RAG</span>
         </div>
       </header>
 
       {/* Main split */}
-      <div style={{ display: 'grid', gridTemplateColumns: '380px 1fr', flex: 1, overflow: 'hidden' }}>
+      <div className="main-split" ref={splitRef}>
         <QueryPanel
           question={question}
           setQuestion={setQuestion}
