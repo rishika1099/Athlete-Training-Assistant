@@ -1,0 +1,15 @@
+.git
+.env
+**/.env
+**/.env.*
+**/node_modules
+**/dist
+**/__pycache__
+**/.pytest_cache
+**/venv
+**/chroma_store
+**/*.db
+backend/tests
+backend/eval_report.json
+demo
+sources

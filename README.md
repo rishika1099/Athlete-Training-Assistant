@@ -4,7 +4,9 @@ Helps sports coaches ask questions about their athletes' training data and pick 
 
 Athlete Training Assistant combines two earlier projects: Just-Ask-Coach (questions to SQL to charts) and Prescribed Motion (exercise recommendations).
 
-**[See the demo: 29 screenshots](demo/README.md).** The app is not hosted at the moment, so use the screenshots or run it locally.
+**[Try the live app](https://athlete-training-assistant-351650350866.us-central1.run.app)** or **[see 29 screenshots](demo/README.md)**.
+
+The first visit may be slow while the server starts. The live app runs on a Google Cloud credit that ends in February 2027, so use the screenshots if it is offline.
 
 ![Exercises for a tired athlete](demo/screenshots/17-tired-athlete.png)
 
@@ -93,9 +95,27 @@ Open http://localhost:5173.
 cd backend
 pip install pytest httpx
 python -m pytest tests     # no API key needed
-python eval.py             # 50 questions, needs the backend running
+python eval.py             # 50 questions, needs the backend running (see Limits)
 python eval_repair.py      # can a retry fix a broken query?
 python eval_exercises.py   # exercise search and picks
+```
+
+### Limits
+
+`/query` and `/recommend` allow 6 requests a minute and 30 a day per visitor, and 150 a day in total. The counts reset when the server restarts. To run the full evaluation, start the backend with higher limits:
+
+```bash
+LIMIT_VISITOR_MINUTE=100 LIMIT_VISITOR_DAY=100 uvicorn main:app --port 8000
+```
+
+### Deploy
+
+The `Dockerfile` builds the frontend and serves it from the API, so one Google Cloud Run service runs everything. Use a single instance, because the request counts are kept in memory:
+
+```bash
+gcloud run deploy athlete-training-assistant --source . --region us-central1 \
+  --max-instances 1 --memory 2Gi --cpu-boost --allow-unauthenticated \
+  --set-secrets ANTHROPIC_API_KEY=your-secret-name:latest
 ```
 
 ## API

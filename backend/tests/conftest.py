@@ -17,3 +17,9 @@ def database():
     import db
     db.seed_database()
     db.create_feedback_table()
+
+
+@pytest.fixture(autouse=True)
+def fresh_limits(monkeypatch):
+    import limits
+    monkeypatch.setattr(limits, "limiter", limits.RateLimiter(100, 100, 100))

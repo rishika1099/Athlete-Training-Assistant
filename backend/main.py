@@ -5,14 +5,15 @@ from functools import partial
 from typing import Any, Optional
 from concurrent.futures import ThreadPoolExecutor
 
-from fastapi import FastAPI, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from fastapi import Depends, FastAPI, HTTPException
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
 from sqlalchemy import text
 
 from db import seed_database, engine, read_only_engine, create_feedback_table, log_feedback, get_schema_description
 from llm import classify_intent, get_kpis, generate_sql, suggest_chart, suggest_followups
 from embeddings import warmup as warmup_embeddings
+from limits import limit_requests
 from sql_runner import run_with_retries
 import exercises
 from verifier import verify_result
@@ -38,18 +39,11 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Athlete Training Assistant", lifespan=lifespan)
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],  # Allows Netlify + local dev
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
 
 # ── Models ──────────────────────────────────────────────────────────
 
 class QueryRequest(BaseModel):
-    question: str
+    question: str = Field(max_length=500)
 
 class QueryResponse(BaseModel):
     question: str
@@ -68,17 +62,17 @@ class QueryResponse(BaseModel):
     error: Optional[str] = None
 
 class RecommendRequest(BaseModel):
-    need: str = ""
-    athlete: Optional[str] = None
-    injuries: str = ""
-    equipment: Optional[list[str]] = None  # None: anything. []: bodyweight only.
+    need: str = Field("", max_length=300)
+    athlete: Optional[str] = Field(None, max_length=100)
+    injuries: str = Field("", max_length=300)
+    equipment: Optional[list[str]] = Field(None, max_length=30)  # None: anything. []: bodyweight only.
 
 class FeedbackRequest(BaseModel):
-    question: str
-    sql: str
-    verdict: str
+    question: str = Field(max_length=500)
+    sql: str = Field(max_length=5000)
+    verdict: str = Field(max_length=50)
     rating: int
-    comment: str = ""
+    comment: str = Field("", max_length=1000)
 
 
 # ── Helpers ──────────────────────────────────────────────────────────
@@ -96,7 +90,7 @@ def health():
     return {"status": "ok", "db": "sqlite"}
 
 
-@app.post("/query", response_model=QueryResponse)
+@app.post("/query", response_model=QueryResponse, dependencies=[Depends(limit_requests)])
 async def query(req: QueryRequest):
     question = req.question.strip()
     if not question:
@@ -123,7 +117,8 @@ async def query(req: QueryRequest):
             run_with_retries, partial(generate_sql, question, kpis), read_only_engine
         )
     except Exception as e:
-        raise HTTPException(status_code=502, detail=f"LLM error: {e}")
+        print(f"[error] query failed: {e}")
+        raise HTTPException(status_code=502, detail="The AI service is not available right now. Try again in a moment.")
 
     if run.error:
         return QueryResponse(
@@ -167,7 +162,7 @@ def athletes():
     return {"athletes": exercises.list_athletes(), "equipment": exercises.EQUIPMENT}
 
 
-@app.post("/recommend")
+@app.post("/recommend", dependencies=[Depends(limit_requests)])
 def recommend(req: RecommendRequest):
     need, injuries = req.need.strip(), req.injuries.strip()
     if not (need or injuries or req.athlete):
@@ -186,7 +181,8 @@ def feedback(req: FeedbackRequest):
         log_feedback(req.question, req.sql, req.verdict, req.rating, req.comment)
         return {"status": "logged"}
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        print(f"[error] feedback failed: {e}")
+        raise HTTPException(status_code=500, detail="Feedback was not saved.")
 
 
 @app.get("/schema")
@@ -205,6 +201,12 @@ def feedback_stats():
         """))
         row = result.fetchone()
         return dict(zip(result.keys(), row)) if row else {}
+
+
+# The built frontend, when there is one. Last, so it never hides an API route.
+STATIC_DIR = os.getenv("STATIC_DIR", "./static")
+if os.path.isdir(STATIC_DIR):
+    app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="frontend")
 
 
 if __name__ == "__main__":

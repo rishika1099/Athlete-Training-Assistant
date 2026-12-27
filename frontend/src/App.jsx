@@ -80,7 +80,9 @@ export default function App() {
       if (!err.response) setStatus('offline')
       setResult({
         question: query, sql: '', columns: [], rows: [], row_count: 0,
-        error: err.response
+        error: err.response?.status === 429
+          ? err.response.data.detail
+          : err.response
           ? 'The AI service is not available right now. Try again in a moment.'
           : 'Could not reach the server. Check your connection and try again.'
       })

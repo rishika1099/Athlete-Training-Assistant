@@ -105,6 +105,7 @@ export default function QueryPanel({ question, setQuestion, onSubmit, loading, h
             value={question}
             onChange={e => setQuestion(e.target.value)}
             onKeyDown={handleKeyDown}
+            maxLength={500}
             placeholder={isRecording ? '🎙 Listening...' : 'e.g. Who had the highest sprint distance?'}
             rows={3}
             style={{

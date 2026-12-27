@@ -1,6 +1,10 @@
 # Demo
 
-A walkthrough of Athlete Training Assistant in 29 screenshots, for when the app is not online.
+**[Try the live app](https://athlete-training-assistant-351650350866.us-central1.run.app)**
+
+It runs on Google Cloud, on a credit that ends in February 2027. The first visit may be slow while the server starts, and there is a limit on requests.
+
+If it is offline, these 29 screenshots walk through the app.
 
 Taken on 26 December 2026 from the app running locally, with real Claude responses and the sample data in `backend/data`. The three "unavailable" cases were created on purpose with an invalid API key or a blocked connection.
 

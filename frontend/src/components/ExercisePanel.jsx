@@ -55,12 +55,12 @@ export default function ExercisePanel({ api, athlete, equipmentOptions, onClose 
       <form onSubmit={submit}>
         <label>
           {athlete ? 'Goal (optional)' : 'What do you need?'}
-          <input autoFocus value={need} onChange={e => setNeed(e.target.value)}
+          <input autoFocus value={need} maxLength={300} onChange={e => setNeed(e.target.value)}
             placeholder={athlete ? 'Leave blank to use their latest scores' : 'e.g. explosive drills for a winger'} />
         </label>
         <label>
           Injury or pain (optional)
-          <input value={injuries} onChange={e => setInjuries(e.target.value)} placeholder="e.g. sore left knee" />
+          <input value={injuries} maxLength={300} onChange={e => setInjuries(e.target.value)} placeholder="e.g. sore left knee" />
         </label>
         <label className="check">
           <input type="checkbox" checked={limited} onChange={e => setLimited(e.target.checked)} />
