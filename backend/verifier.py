@@ -1,9 +1,8 @@
 import os, json, re
-import anthropic
+from claude import client
 from dotenv import load_dotenv
 
 load_dotenv()
-client = anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
 
 VERIFY_SYSTEM = """You are a QA layer for a sports analytics AI.
 Given a user question, the SQL generated, and a sample of results,

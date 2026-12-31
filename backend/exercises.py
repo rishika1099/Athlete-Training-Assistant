@@ -12,8 +12,7 @@ import os
 from datetime import datetime
 from functools import lru_cache
 
-import anthropic
-
+from claude import client
 from db import read_only_engine
 from embeddings import embed
 
@@ -32,8 +31,6 @@ MODERATE_FATIGUE = 40
 with open(CSV_PATH, newline="") as f:
     EXERCISES = list(csv.DictReader(f))
 EQUIPMENT = sorted({e["equipment"] for e in EXERCISES} - NO_EQUIPMENT)
-
-client = anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
 
 PICK_TOOL = {
     "name": "pick_exercises",

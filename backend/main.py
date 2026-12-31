@@ -1,5 +1,6 @@
 import os
 import asyncio
+import threading
 from contextlib import asynccontextmanager
 from functools import partial
 from typing import Any, Optional
@@ -15,6 +16,7 @@ from llm import classify_intent, get_kpis, generate_sql, suggest_chart, suggest_
 from embeddings import warmup as warmup_embeddings
 from limits import limit_requests
 from sql_runner import run_with_retries
+import claude
 import exercises
 from verifier import verify_result
 from dotenv import load_dotenv
@@ -25,15 +27,27 @@ load_dotenv()
 executor = ThreadPoolExecutor(max_workers=4)
 
 
+def warm_search():
+    """Load the Claude client, ChromaDB and the search model, and embed the exercise list once."""
+    try:
+        claude.load()
+        warmup_embeddings()
+        exercises.search("warm up", exercises.EXERCISES)
+    except Exception as e:
+        print(f"[warn] search warmup failed: {e}")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     try:
-        seed_database()
+        if not os.getenv("DATA_READY"):  # the Docker image is built with the data loaded
+            seed_database()
         create_feedback_table()
-        warmup_embeddings()  # Pre-warm ChromaDB + embedding model
-        exercises.search("warm up", exercises.EXERCISES)  # Embed the exercise list once
     except Exception as e:
         print(f"[warn] startup error: {e}")
+    # In the background, so the page opens without waiting for the search model.
+    # A question that arrives first waits for it.
+    threading.Thread(target=warm_search, daemon=True).start()
     yield
 
 

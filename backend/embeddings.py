@@ -1,8 +1,10 @@
 import os
 import json
-import chromadb
-from chromadb.config import Settings
-from sentence_transformers import SentenceTransformer
+import threading
+
+import numpy as np
+
+# chromadb is imported where it is used: it is slow to load, and the page should open first
 
 KPI_DEFINITIONS = [
     {
@@ -120,49 +122,60 @@ KPI_DEFINITIONS = [
 _model = None
 _chroma_client = None
 _collection = None
+_lock = threading.RLock()  # a first question can arrive while warmup is still loading
 CHROMA_PATH = os.getenv("CHROMA_PATH", "./chroma_store")
+MODEL_DIR = os.getenv("MODEL_DIR")  # where the model is stored; default is ~/.cache/chroma
 
 
 def _get_model():
+    """all-MiniLM-L6-v2 on ONNX Runtime. Same vectors as PyTorch, but far quicker to start."""
     global _model
-    if _model is None:
-        print("[embeddings] Loading model...")
-        _model = SentenceTransformer("all-MiniLM-L6-v2")
-        print("[embeddings] Model ready.")
-    return _model
+    with _lock:
+        if _model is None:
+            print("[embeddings] Loading model...")
+            from chromadb.utils.embedding_functions import ONNXMiniLM_L6_V2
+            model = ONNXMiniLM_L6_V2(preferred_providers=["CPUExecutionProvider"])
+            if MODEL_DIR:
+                model.DOWNLOAD_PATH = MODEL_DIR
+            model(["warm up"])  # downloads the model if needed, and loads it
+            _model = model
+            print("[embeddings] Model ready.")
+        return _model
 
 
 def embed(texts: list[str]):
     """Unit-length vectors, so a dot product is the cosine similarity."""
-    return _get_model().encode(texts, normalize_embeddings=True)
+    return np.array(_get_model()(texts))
 
 
 def _get_collection():
     global _chroma_client, _collection
-    if _collection is not None:
+    with _lock:
+        if _collection is None:
+            import chromadb
+            from chromadb.config import Settings
+            _chroma_client = chromadb.PersistentClient(
+                path=CHROMA_PATH,
+                settings=Settings(anonymized_telemetry=False)
+            )
+            collection = _chroma_client.get_or_create_collection(
+                name="kpi_definitions",
+                metadata={"hnsw:space": "cosine"}
+            )
+            if collection.count() == 0:
+                _seed_kpis(collection)
+            _collection = collection
         return _collection
-    _chroma_client = chromadb.PersistentClient(
-        path=CHROMA_PATH,
-        settings=Settings(anonymized_telemetry=False)
-    )
-    _collection = _chroma_client.get_or_create_collection(
-        name="kpi_definitions",
-        metadata={"hnsw:space": "cosine"}
-    )
-    if _collection.count() == 0:
-        _seed_kpis()
-    return _collection
 
 
-def _seed_kpis():
-    model = _get_model()
+def _seed_kpis(collection):
     print("[embeddings] Seeding KPI vector store...")
     for kpi in KPI_DEFINITIONS:
         doc = (f"{kpi['display_name']}. {kpi['description']}. "
                f"Synonyms: {', '.join(kpi['synonyms'])}. "
                f"Examples: {'. '.join(kpi['example_queries'])}")
-        embedding = model.encode(doc).tolist()
-        _collection.upsert(
+        embedding = embed([doc])[0].tolist()
+        collection.upsert(
             ids=[kpi["kpi_id"]],
             embeddings=[embedding],
             documents=[doc],
@@ -180,9 +193,8 @@ def _seed_kpis():
 
 
 def retrieve_kpis(question: str, top_k: int = 3) -> list[dict]:
-    model = _get_model()
     collection = _get_collection()
-    query_embedding = model.encode(question).tolist()
+    query_embedding = embed([question])[0].tolist()
     results = collection.query(
         query_embeddings=[query_embedding],
         n_results=min(top_k, collection.count()),

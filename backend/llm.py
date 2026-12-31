@@ -1,11 +1,10 @@
 import os, re, json, time
-import anthropic
 from dotenv import load_dotenv
+from claude import client
 from db import get_schema_description
 from embeddings import retrieve_kpis, format_kpi_context, warmup as warmup_embeddings
 
 load_dotenv()
-client = anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
 
 INTENT_SYSTEM = """You are an intent classifier for a sports analytics chatbot.
 Respond ONLY with JSON:

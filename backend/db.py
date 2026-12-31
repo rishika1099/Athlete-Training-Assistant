@@ -1,7 +1,6 @@
 import os
 from urllib.parse import quote
 
-import pandas as pd
 from sqlalchemy import create_engine, text
 from dotenv import load_dotenv
 
@@ -22,6 +21,7 @@ read_only_engine = create_engine(READ_ONLY_URL, connect_args={"check_same_thread
 
 def seed_database():
     """Load CSVs into SQLite. Safe to run multiple times."""
+    import pandas as pd  # only needed here, and slow to load
     tables = {
         "athletes":    "athletes.csv",
         "sessions":    "sessions.csv",
